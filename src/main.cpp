@@ -104,6 +104,12 @@ static int scanDir(const std::string& root, bool json) {
     namespace fs = std::filesystem;
     std::error_code rootEc;
     if (!fs::is_directory(root, rootEc)) {
+        // 传进来的是单个文件（CI 里常写 --scan-dir，再把变量换成 glob 展开后的一个文件）：
+        // 旧行为直接退 2，看起来像"路径写错"，实际只是把文件和目录混用了。
+        if (!rootEc && fs::is_regular_file(root)) {
+            std::fprintf(stderr, "提示: %s 是文件而非目录，按单文件扫描处理\n", root.c_str());
+            return scanOneFile(root, json);
+        }
         std::fprintf(stderr, "error: %s 不是目录%s%s\n", root.c_str(),
                      rootEc ? "：" : "", rootEc ? rootEc.message().c_str() : "");
         return 2;

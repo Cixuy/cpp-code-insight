@@ -147,6 +147,13 @@ $ echo $?
 ./code-insight --scan-dir src || echo "有告警，见输出"
 ```
 
+`--scan-dir` 后面给的是**文件**时（例如 `--scan-dir $FILES` 里的变量只展开了第一个文件），
+不再报"不是目录"退 2，而是在 stderr 提示一行后按单文件扫描处理：
+
+```bash
+./code-insight --scan-dir src/main.cpp   # 提示: ... 是文件而非目录，按单文件扫描处理
+```
+
 子目录读不了（权限不足、扫到一半被删）时只跳过它并计数，输出多一行
 
 ```
