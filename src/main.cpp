@@ -117,6 +117,7 @@ static int scanDir(const std::string& root, bool json) {
     static const char* exts[] = {".c", ".cc", ".cpp", ".h", ".hpp", ".java", ".py", ".js", ".ts", ".go"};
     int files = 0, critical = 0, warning = 0, lines = 0, skipped = 0, skippedDirs = 0;
     std::vector<std::pair<std::string, std::pair<int, int>>> perFile;  // 文件 -> (critical, warning)
+    std::vector<std::string> skippedList;   // 打不开的源文件，--json 里点名，别只给一个数字
     std::vector<fs::directory_entry> entries;
     collectFiles(root, entries, skippedDirs);
 
@@ -127,7 +128,7 @@ static int scanDir(const std::string& root, bool json) {
         for (const char* x : exts) if (ext == x) { hit = true; break; }
         if (!hit) continue;
         std::ifstream in(e.path(), std::ios::binary);
-        if (!in) { ++skipped; continue; }
+        if (!in) { ++skipped; skippedList.push_back(e.path().string()); continue; }
         std::stringstream ss;
         ss << in.rdbuf();
         ci::ScanResult r = ci::scan(e.path().string(), ss.str());
@@ -145,8 +146,14 @@ static int scanDir(const std::string& root, bool json) {
 
     if (json) {
         std::printf("{\"root\":\"%s\",\"files\":%d,\"lines\":%d,\"critical\":%d,\"warning\":%d,\"skipped\":%d,"
-                    "\"skippedDirs\":%d,\"offenders\":[",
+                    "\"skippedDirs\":%d,",
                     jsonEscape(root).c_str(), files, lines, critical, warning, skipped, skippedDirs);
+        // files 只数"扫成功的源文件"，打不开的以前只留一个 skipped 数字，CI 看到 files=3
+        // 而目录里有 7 个 .cpp 也无从知道漏了谁。--json 里点名，便于补权限/查编码。
+        std::printf("\"skippedFiles\":[");
+        for (size_t i = 0; i < skippedList.size(); ++i)
+            std::printf("%s\"%s\"", i ? "," : "", jsonEscape(skippedList[i]).c_str());
+        std::printf("],\"offenders\":[");
         for (size_t i = 0; i < perFile.size(); ++i)
             std::printf("%s{\"file\":\"%s\",\"critical\":%d,\"warning\":%d}", i ? "," : "",
                         jsonEscape(perFile[i].first).c_str(), perFile[i].second.first, perFile[i].second.second);

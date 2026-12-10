@@ -139,6 +139,9 @@ $ echo $?
   问题：critical 0 / warning 0
 ```
 
+`--scan-dir ... --json` 里的 `skippedFiles` 会列出打不开的源文件（权限、锁定、编码异常），
+配合 `skipped` 计数用：`files` 只数扫成功的，漏掉的文件不必再靠猜。
+
 会递归遍历目录，只认 `.c/.cc/.cpp/.h/.hpp/.java/.py/.js/.ts/.go` 这些扩展名，
 汇总文件数、总行数、critical/warning 数，并列出"有问题的文件"（最多 30 个，超出只报数量）。
 **退码 = critical + warning**（封顶 125），所以直接写进流水线：
