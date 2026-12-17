@@ -196,7 +196,9 @@ int main(int argc, char** argv) {
         } else if (arg == "--scan" || arg == "-s") {
             // 少了文件参数就报错退出：旧行为是静默落回"起服务"，
             // 脚本里 `--scan $FILE` 的变量为空时会挂成一个前台进程，CI 直接卡死
-            if (i + 1 >= argc || argv[i + 1][0] == '\0') {
+            // 下一个参数若也是选项（如 `--scan --json`），说明值根本没给；
+            // 旧行为会把 --json 当文件名，报 "cannot open --json"，排查方向全歪
+            if (i + 1 >= argc || argv[i + 1][0] == '\0' || argv[i + 1][0] == '-') {
                 std::fprintf(stderr, "error: --scan 需要文件路径\n");
                 std::fprintf(stderr, "usage: code-insight --scan <file> [--json]\n");
                 return 2;
@@ -205,7 +207,7 @@ int main(int argc, char** argv) {
             scanRequested = true;
         } else if (arg == "--scan-dir") {
             // 同上：`--scan-dir $DIR` 变量为空时会静默起服务，CI 里表现为"扫描没结果、进程不退出"
-            if (i + 1 >= argc || argv[i + 1][0] == '\0') {
+            if (i + 1 >= argc || argv[i + 1][0] == '\0' || argv[i + 1][0] == '-') {
                 std::fprintf(stderr, "error: --scan-dir 需要目录路径\n");
                 std::fprintf(stderr, "usage: code-insight --scan-dir <dir> [--json]\n");
                 return 2;
@@ -225,6 +227,12 @@ int main(int argc, char** argv) {
         }
     }
 
+    // 两个扫描目标同时给时，旧行为默默按目录跑、把 --scan 的单文件丢掉，
+    // 用户以为扫了指定文件其实没有。这里直接拒绝，别替用户猜
+    if (!scanDirPath.empty() && scanRequested) {
+        std::fprintf(stderr, "error: --scan 与 --scan-dir 只能选一个\n");
+        return 2;
+    }
     if (!scanDirPath.empty()) return scanDir(scanDirPath, json);
     if (scanRequested) return scanOneFile(scanPath, json);
 
